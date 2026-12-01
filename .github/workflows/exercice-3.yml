@@ -1,0 +1,115 @@
+name: Exercice 3 - Build, tests et déploiement
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environnement de déploiement
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Préparer Node.js et le cache npm
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire l'application
+        run: npm run build
+
+      - name: Vérifier le dossier dist
+        run: |
+          if [ ! -d dist ]; then
+            echo "::error::Le dossier dist/ n'a pas été créé par le build."
+            exit 1
+          fi
+
+      - name: Publier l'artefact application
+        uses: actions/upload-artifact@v4
+        with:
+          name: application
+          path: dist/
+
+  test:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        node-version: [20, 22]
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Préparer Node.js et le cache npm
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Récupérer l'artefact application
+        uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: dist/
+
+      - name: Lancer les tests
+        run: npm test
+
+  deploy:
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment:
+      name: ${{ inputs.target }}
+    steps:
+      - name: Récupérer l'artefact application
+        uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: dist/
+
+      - name: Afficher la cible de déploiement
+        env:
+          TARGET: ${{ inputs.target }}
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          echo "Environnement : $TARGET"
+          echo "API_URL : $API_URL"
+          echo "L'artefact dist/ est prêt pour le déploiement."
+
+      - name: Résumer le déploiement
+        env:
+          TARGET: ${{ inputs.target }}
+          API_URL: ${{ vars.API_URL }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "## Déploiement"
+            echo "- Cible : $TARGET"
+            echo "- API_URL : $API_URL"
+            echo "- Commit : $COMMIT_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
