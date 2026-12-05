@@ -17,7 +17,7 @@ Dans **Settings > Environments**, créer :
 - `staging` avec la variable `API_URL` égale à `https://api-staging.example.com`.
 - `production` avec la variable `API_URL` égale à `https://api.example.com` et une approbation requise avant le déploiement.
 
-Le workflow de l'exercice 3 prépare l'artefact et affiche la cible et son URL. Il ne le publie pas sur un hébergeur : aucune plateforme ni commande de déploiement n'est précisée dans l'énoncé.
+Le workflow de l'exercice 3 prépare l'artefact et affiche la cible et son URL.
 
 ## Exécution locale
 
